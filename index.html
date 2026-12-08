@@ -1,86 +1,162 @@
-import cv2
-from pyzbar.pyzbar import decode
-from datetime import datetime
-import csv
-import os
-import time
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Animasi Monster Lucu</title>
+  <style>
+    body {
+      margin: 0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      background-color: #ffeaa7;
+      font-family: sans-serif;
+      overflow: hidden;
+    }
 
-# 1. Database sederhana (ID Barcode : Nama)
-# Dalam skala besar, bagian ini bisa dihubungkan ke MySQL/SQLite/Excel
-DATABASE_ANGGOTA = {
-    "1001": "Budi Santoso",
-    "1002": "Siti Aminah",
-    "1003": "Andi Pratama",
-    "1004": "Dewi Lestari"
-}
+    /* Badan Monster */
+    .monster {
+      position: relative;
+      width: 180px;
+      height: 180px;
+      background-color: #6c5ce7;
+      border-radius: 50% 50% 45% 45%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      box-shadow: 0 15px 0 #4834d4;
+      animation: melompat 1.5s infinite ease-in-out;
+      cursor: pointer;
+    }
 
-FILE_ABSENSI = "rekap_absensi.csv"
-sudah_absen = set() # Menyimpan ID yang sudah absen di sesi ini agar tidak ganda
+    /* Tanduk Lucu */
+    .tanduk-kiri, .tanduk-kanan {
+      position: absolute;
+      top: -20px;
+      width: 30px;
+      height: 40px;
+      background-color: #fd79a8;
+      border-radius: 50% 50% 0 0;
+      z-index: -1;
+    }
+    .tanduk-kiri { left: 30px; transform: rotate(-20deg); }
+    .tanduk-kanan { right: 30px; transform: rotate(20deg); }
 
-# Buat file CSV dengan header jika belum ada
-if not os.path.exists(FILE_ABSENSI):
-    with open(FILE_ABSENSI, mode="w", newline="") as file:
-        writer = csv.writer(file)
-        writer.writerow(["ID", "Nama", "Tanggal", "Waktu_Masuk"])
+    /* Wadah Mata */
+    .mata-container {
+      display: flex;
+      gap: 20px;
+      margin-top: -20px;
+    }
 
-def catat_absensi(id_anggota, nama):
-    sekarang = datetime.now()
-    tanggal = sekarang.strftime("%Y-%m-%d")
-    waktu = sekarang.strftime("%H:%M:%S")
-    
-    with open(FILE_ABSENSI, mode="a", newline="") as file:
-        writer = csv.writer(file)
-        writer.writerow([id_anggota, nama, tanggal, waktu])
-    print(f"[BERHASIL] {nama} ({id_anggota}) absen pada {waktu}")
+    /* Bola Mata */
+    .mata {
+      width: 45px;
+      height: 45px;
+      background-color: white;
+      border-radius: 50%;
+      position: relative;
+      overflow: hidden;
+      border: 3px solid #2d3436;
+      animation: berkedip 4s infinite;
+    }
 
-# 2. Inisialisasi Kamera
-cap = cv2.VideoCapture(0) # Angka 0 untuk webcam utama
+    /* Pupil Mata */
+    .pupil {
+      width: 18px;
+      height: 18px;
+      background-color: #2d3436;
+      border-radius: 50%;
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+    }
 
-print("Sistem Absensi Barcode Aktif. Tekan 'q' pada jendela kamera untuk keluar.")
+    /* Mulut Tersenyum */
+    .mulut {
+      position: absolute;
+      bottom: 35px;
+      width: 50px;
+      height: 25px;
+      background-color: #d63031;
+      border-radius: 0 0 50px 50px;
+      overflow: hidden;
+      transition: all 0.2s;
+    }
 
-while True:
-    ret, frame = cap.read()
-    if not ret:
-        print("Gagal mengakses kamera.")
-        break
+    /* Gigi Kecil */
+    .gigi {
+      width: 12px;
+      height: 10px;
+      background-color: white;
+      margin-left: 10px;
+      border-radius: 0 0 4px 4px;
+    }
 
-    # 3. Deteksi dan decode barcode pada frame kamera
-    barcodes = decode(frame)
+    /* Efek Kaget Saat Diklik */
+    .monster:active .mulut {
+      height: 40px;
+      width: 40px;
+      border-radius: 50%;
+    }
 
-    for barcode in barcodes:
-        # Ambil data teks dari barcode
-        id_terbaca = barcode.data.decode("utf-8").strip()
-        
-        # Ambil koordinat kotak barcode untuk digambar di layar
-        (x, y, w, h) = barcode.rect
+    /* Animasi Melompat */
+    @keyframes melompat {
+      0%, 100% { transform: translateY(0) scale(1, 1); }
+      50% { transform: translateY(-25px) scale(0.95, 1.05); }
+    }
 
-        # 4. Logika Validasi Absensi
-        if id_terbaca in DATABASE_ANGGOTA:
-            nama = DATABASE_ANGGOTA[id_terbaca]
-            
-            if id_terbaca not in sudah_absen:
-                catat_absensi(id_terbaca, nama)
-                sudah_absen.add(id_terbaca)
-                warna = (0, 255, 0) # Hijau (Berhasil)
-                status_teks = f"OK: {nama}"
-            else:
-                warna = (255, 255, 0) # Biru Muda/Cyan (Sudah Absen)
-                status_teks = f"SUDAH ABSEN: {nama}"
-        else:
-            warna = (0, 0, 255) # Merah (Tidak Terdaftar)
-            status_teks = f"TIDAK TERDAFTAR ({id_terbaca})"
+    /* Animasi Berkedip */
+    @keyframes berkedip {
+      0%, 94%, 100% { transform: scaleY(1); }
+      97% { transform: scaleY(0.1); }
+    }
 
-        # Gambar kotak pembatas dan teks status di layar kamera
-        cv2.rectangle(frame, (x, y), (x + w, y + h), warna, 2)
-        cv2.putText(frame, status_teks, (x, y - 10), 
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.7, warna, 2)
+    p {
+      margin-top: 40px;
+      color: #2d3436;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
 
-    # Tampilkan jendela kamera
-    cv2.imshow("Scanner Absensi Barcode", frame)
+  <div class="monster">
+    <div class="tanduk-kiri"></div>
+    <div class="tanduk-kanan"></div>
+    <div class="mata-container">
+      <div class="mata"><div class="pupil"></div></div>
+      <div class="mata"><div class="pupil"></div></div>
+    </div>
+    <div class="mulut">
+      <div class="gigi"></div>
+    </div>
+  </div>
 
-    # Tekan tombol 'q' untuk menghentikan program
-    if cv2.waitKey(1) & 0xFF == ord('q'):
-        break
+  <p>Gerakkan kursor atau klik monsternya!</p>
 
-cap.release()
-cv2.destroyAllWindows()
+  <script>
+    const pupils = document.querySelectorAll('.pupil');
+
+    document.addEventListener('mousemove', (e) => {
+      pupils.forEach((pupil) => {
+        const rect = pupil.parentElement.getBoundingClientRect();
+        const mataX = rect.left + rect.width / 2;
+        const mataY = rect.top + rect.height / 2;
+
+        const sudut = Math.atan2(e.clientY - mataY, e.clientX - mataX);
+        const jarak = 10;
+
+        const x = Math.cos(sudut) * jarak;
+        const y = Math.sin(sudut) * jarak;
+
+        pupil.style.transform = `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))`;
+      });
+    });
+  </script>
+
+</body>
+</html>
