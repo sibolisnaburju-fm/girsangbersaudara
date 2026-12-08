@@ -1,0 +1,86 @@
+import cv2
+from pyzbar.pyzbar import decode
+from datetime import datetime
+import csv
+import os
+import time
+
+# 1. Database sederhana (ID Barcode : Nama)
+# Dalam skala besar, bagian ini bisa dihubungkan ke MySQL/SQLite/Excel
+DATABASE_ANGGOTA = {
+    "1001": "Budi Santoso",
+    "1002": "Siti Aminah",
+    "1003": "Andi Pratama",
+    "1004": "Dewi Lestari"
+}
+
+FILE_ABSENSI = "rekap_absensi.csv"
+sudah_absen = set() # Menyimpan ID yang sudah absen di sesi ini agar tidak ganda
+
+# Buat file CSV dengan header jika belum ada
+if not os.path.exists(FILE_ABSENSI):
+    with open(FILE_ABSENSI, mode="w", newline="") as file:
+        writer = csv.writer(file)
+        writer.writerow(["ID", "Nama", "Tanggal", "Waktu_Masuk"])
+
+def catat_absensi(id_anggota, nama):
+    sekarang = datetime.now()
+    tanggal = sekarang.strftime("%Y-%m-%d")
+    waktu = sekarang.strftime("%H:%M:%S")
+    
+    with open(FILE_ABSENSI, mode="a", newline="") as file:
+        writer = csv.writer(file)
+        writer.writerow([id_anggota, nama, tanggal, waktu])
+    print(f"[BERHASIL] {nama} ({id_anggota}) absen pada {waktu}")
+
+# 2. Inisialisasi Kamera
+cap = cv2.VideoCapture(0) # Angka 0 untuk webcam utama
+
+print("Sistem Absensi Barcode Aktif. Tekan 'q' pada jendela kamera untuk keluar.")
+
+while True:
+    ret, frame = cap.read()
+    if not ret:
+        print("Gagal mengakses kamera.")
+        break
+
+    # 3. Deteksi dan decode barcode pada frame kamera
+    barcodes = decode(frame)
+
+    for barcode in barcodes:
+        # Ambil data teks dari barcode
+        id_terbaca = barcode.data.decode("utf-8").strip()
+        
+        # Ambil koordinat kotak barcode untuk digambar di layar
+        (x, y, w, h) = barcode.rect
+
+        # 4. Logika Validasi Absensi
+        if id_terbaca in DATABASE_ANGGOTA:
+            nama = DATABASE_ANGGOTA[id_terbaca]
+            
+            if id_terbaca not in sudah_absen:
+                catat_absensi(id_terbaca, nama)
+                sudah_absen.add(id_terbaca)
+                warna = (0, 255, 0) # Hijau (Berhasil)
+                status_teks = f"OK: {nama}"
+            else:
+                warna = (255, 255, 0) # Biru Muda/Cyan (Sudah Absen)
+                status_teks = f"SUDAH ABSEN: {nama}"
+        else:
+            warna = (0, 0, 255) # Merah (Tidak Terdaftar)
+            status_teks = f"TIDAK TERDAFTAR ({id_terbaca})"
+
+        # Gambar kotak pembatas dan teks status di layar kamera
+        cv2.rectangle(frame, (x, y), (x + w, y + h), warna, 2)
+        cv2.putText(frame, status_teks, (x, y - 10), 
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.7, warna, 2)
+
+    # Tampilkan jendela kamera
+    cv2.imshow("Scanner Absensi Barcode", frame)
+
+    # Tekan tombol 'q' untuk menghentikan program
+    if cv2.waitKey(1) & 0xFF == ord('q'):
+        break
+
+cap.release()
+cv2.destroyAllWindows()
